@@ -1,0 +1,812 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RSS Playlist Player</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #0a0a0f;
+        --surface: #12121a;
+        --surface-hover: #1a1a28;
+        --border: #1f1f30;
+        --text: #e8e8f0;
+        --text-dim: #7a7a95;
+        --accent: #ff3c5f;
+        --accent-glow: rgba(255, 60, 95, 0.15);
+        --accent2: #5c3cff;
+        --gradient: linear-gradient(135deg, #ff3c5f, #5c3cff);
+      }
+
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        background: var(--bg);
+        color: var(--text);
+        font-family: "DM Sans", sans-serif;
+        min-height: 100vh;
+        overflow-x: hidden;
+      }
+
+      body::before {
+        content: "";
+        position: fixed;
+        top: -50%;
+        left: -50%;
+        width: 200%;
+        height: 200%;
+        background:
+          radial-gradient(
+            ellipse at 30% 20%,
+            rgba(255, 60, 95, 0.04) 0%,
+            transparent 50%
+          ),
+          radial-gradient(
+            ellipse at 70% 80%,
+            rgba(92, 60, 255, 0.04) 0%,
+            transparent 50%
+          );
+        pointer-events: none;
+        z-index: 0;
+      }
+
+      .app {
+        position: relative;
+        z-index: 1;
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 24px;
+      }
+
+      /* Header */
+      .header {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        margin-bottom: 28px;
+      }
+
+      .logo {
+        font-family: "Space Mono", monospace;
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 3px;
+        text-transform: uppercase;
+        background: var(--gradient);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+      }
+
+      .header-line {
+        flex: 1;
+        height: 1px;
+        background: var(--border);
+      }
+
+      /* Feed Input */
+      .feed-bar {
+        display: flex;
+        gap: 10px;
+        margin-bottom: 28px;
+      }
+
+      .feed-input {
+        flex: 1;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        color: var(--text);
+        padding: 14px 18px;
+        border-radius: 10px;
+        font-family: "Space Mono", monospace;
+        font-size: 13px;
+        outline: none;
+        transition: border-color 0.2s;
+      }
+
+      .feed-input:focus {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px var(--accent-glow);
+      }
+
+      .feed-input::placeholder {
+        color: var(--text-dim);
+      }
+
+      .load-btn {
+        background: var(--gradient);
+        color: #fff;
+        border: none;
+        padding: 14px 28px;
+        border-radius: 10px;
+        font-family: "DM Sans", sans-serif;
+        font-weight: 700;
+        font-size: 14px;
+        cursor: pointer;
+        letter-spacing: 0.5px;
+        transition:
+          opacity 0.2s,
+          transform 0.1s;
+        white-space: nowrap;
+      }
+
+      .load-btn:hover {
+        opacity: 0.9;
+      }
+      .load-btn:active {
+        transform: scale(0.97);
+      }
+
+      /* Layout */
+      .player-layout {
+        display: grid;
+        grid-template-columns: 1fr 380px;
+        gap: 24px;
+        align-items: start;
+      }
+
+      @media (max-width: 900px) {
+        .player-layout {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      /* Video Player */
+      .video-section {
+        position: sticky;
+        top: 24px;
+      }
+
+      .video-frame-wrap {
+        position: relative;
+        width: 100%;
+        padding-top: 56.25%;
+        background: var(--surface);
+        border-radius: 14px;
+        overflow: hidden;
+        border: 1px solid var(--border);
+      }
+
+      .video-frame-wrap iframe,
+      .video-frame-wrap #ytplayer {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        border: none;
+      }
+
+      .video-placeholder {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        color: var(--text-dim);
+        font-size: 14px;
+        gap: 12px;
+      }
+
+      .video-placeholder svg {
+        width: 48px;
+        height: 48px;
+        opacity: 0.3;
+      }
+
+      .now-playing {
+        margin-top: 16px;
+      }
+
+      .now-playing-label {
+        font-family: "Space Mono", monospace;
+        font-size: 10px;
+        letter-spacing: 2px;
+        text-transform: uppercase;
+        color: var(--accent);
+        margin-bottom: 6px;
+      }
+
+      .now-playing-title {
+        font-size: 18px;
+        font-weight: 700;
+        line-height: 1.4;
+      }
+
+      .now-playing-author {
+        color: var(--text-dim);
+        font-size: 13px;
+        margin-top: 4px;
+      }
+
+      /* Controls */
+      .controls {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-top: 16px;
+      }
+
+      .ctrl-btn {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        color: var(--text);
+        width: 42px;
+        height: 42px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.15s;
+      }
+
+      .ctrl-btn:hover {
+        background: var(--surface-hover);
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+
+      .ctrl-btn svg {
+        width: 18px;
+        height: 18px;
+      }
+
+      .ctrl-btn.active {
+        background: var(--accent-glow);
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+
+      .track-counter {
+        margin-left: auto;
+        font-family: "Space Mono", monospace;
+        font-size: 12px;
+        color: var(--text-dim);
+      }
+
+      /* Playlist */
+      .playlist-section {
+        max-height: 80vh;
+        overflow-y: auto;
+        scrollbar-width: thin;
+        scrollbar-color: var(--border) transparent;
+      }
+
+      .playlist-section::-webkit-scrollbar {
+        width: 4px;
+      }
+      .playlist-section::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      .playlist-section::-webkit-scrollbar-thumb {
+        background: var(--border);
+        border-radius: 4px;
+      }
+
+      .playlist-header {
+        font-family: "Space Mono", monospace;
+        font-size: 11px;
+        letter-spacing: 2px;
+        text-transform: uppercase;
+        color: var(--text-dim);
+        margin-bottom: 12px;
+        padding: 0 4px;
+      }
+
+      .track {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        cursor: pointer;
+        transition: all 0.15s;
+        border: 1px solid transparent;
+      }
+
+      .track:hover {
+        background: var(--surface);
+        border-color: var(--border);
+      }
+
+      .track.active {
+        background: var(--accent-glow);
+        border-color: rgba(255, 60, 95, 0.25);
+      }
+
+      .track-index {
+        font-family: "Space Mono", monospace;
+        font-size: 12px;
+        color: var(--text-dim);
+        width: 24px;
+        text-align: center;
+        flex-shrink: 0;
+      }
+
+      .track.active .track-index {
+        color: var(--accent);
+      }
+
+      .track-playing-icon {
+        display: none;
+      }
+
+      .track.active .track-index span {
+        display: none;
+      }
+      .track.active .track-playing-icon {
+        display: flex;
+        gap: 2px;
+        align-items: flex-end;
+        height: 14px;
+      }
+
+      .bar {
+        width: 3px;
+        background: var(--accent);
+        border-radius: 1px;
+        animation: bars 0.8s ease-in-out infinite alternate;
+      }
+
+      .bar:nth-child(1) {
+        height: 60%;
+        animation-delay: 0s;
+      }
+      .bar:nth-child(2) {
+        height: 100%;
+        animation-delay: 0.2s;
+      }
+      .bar:nth-child(3) {
+        height: 40%;
+        animation-delay: 0.4s;
+      }
+
+      @keyframes bars {
+        from {
+          height: 30%;
+        }
+        to {
+          height: 100%;
+        }
+      }
+
+      .track-thumb {
+        width: 56px;
+        height: 32px;
+        border-radius: 5px;
+        overflow: hidden;
+        flex-shrink: 0;
+        background: var(--surface);
+      }
+
+      .track-thumb img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+
+      .track-info {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .track-title {
+        font-size: 13px;
+        font-weight: 500;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        line-height: 1.3;
+      }
+
+      .track-author {
+        font-size: 11px;
+        color: var(--text-dim);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      /* States */
+      .empty-state {
+        text-align: center;
+        padding: 60px 20px;
+        color: var(--text-dim);
+        grid-column: 1 / -1;
+      }
+
+      .empty-state p {
+        margin-top: 8px;
+        font-size: 14px;
+      }
+
+      .loading {
+        text-align: center;
+        padding: 40px;
+        color: var(--text-dim);
+        grid-column: 1 / -1;
+      }
+
+      .spinner {
+        width: 28px;
+        height: 28px;
+        border: 3px solid var(--border);
+        border-top-color: var(--accent);
+        border-radius: 50%;
+        animation: spin 0.7s linear infinite;
+        margin: 0 auto 12px;
+      }
+
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      .error-msg {
+        background: rgba(255, 60, 95, 0.08);
+        border: 1px solid rgba(255, 60, 95, 0.2);
+        color: var(--accent);
+        padding: 14px 18px;
+        border-radius: 10px;
+        font-size: 13px;
+        margin-bottom: 20px;
+      }
+
+      /* Animation */
+      .fade-in {
+        animation: fadeIn 0.3s ease both;
+      }
+
+      @keyframes fadeIn {
+        from {
+          opacity: 0;
+          transform: translateY(8px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <div class="header">
+        <div class="logo">RSS Player</div>
+        <div class="header-line"></div>
+      </div>
+
+      <div class="feed-bar">
+        <input
+          type="text"
+          class="feed-input"
+          id="feedUrl"
+          placeholder="Paste YouTube RSS feed URL..."
+          value="https://www.youtube.com/feeds/videos.xml?playlist_id=RDEzPZ9VCCRmU"
+        />
+        <button class="load-btn" id="loadBtn" onclick="loadFeed()">
+          Load Feed
+        </button>
+      </div>
+
+      <div id="errorBox"></div>
+
+      <div id="content">
+        <div class="empty-state">
+          <p>
+            Paste a YouTube RSS feed URL above and click
+            <strong>Load Feed</strong>
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      let videos = [];
+      let currentIndex = -1;
+      let shuffle = false;
+      let ytPlayer = null;
+      let shuffleOrder = [];
+      let apiReady = false;
+
+      // Load YouTube IFrame API
+      const tag = document.createElement("script");
+      tag.src = "https://www.youtube.com/iframe_api";
+      document.head.appendChild(tag);
+
+      function onYouTubeIframeAPIReady() {
+        apiReady = true;
+      }
+
+      // Use a CORS proxy since YouTube feeds won't load cross-origin
+      const CORS_PROXIES = [
+        (url) =>
+          `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`,
+        (url) => `https://corsproxy.io/?url=${encodeURIComponent(url)}`,
+      ];
+
+      async function loadFeed() {
+        const url = document.getElementById("feedUrl").value.trim();
+        if (!url) return;
+
+        document.getElementById("errorBox").innerHTML = "";
+        document.getElementById("content").innerHTML = `
+      <div class="loading">
+        <div class="spinner"></div>
+        <p>Fetching feed...</p>
+      </div>
+    `;
+
+        let xmlText = null;
+
+        for (const proxyFn of CORS_PROXIES) {
+          try {
+            const res = await fetch(proxyFn(url));
+            if (res.ok) {
+              xmlText = await res.text();
+              if (xmlText.includes("<feed") || xmlText.includes("<entry"))
+                break;
+              xmlText = null;
+            }
+          } catch (e) {
+            continue;
+          }
+        }
+
+        if (!xmlText) {
+          document.getElementById("errorBox").innerHTML = `
+        <div class="error-msg">
+          Could not fetch the feed. The CORS proxies may be down, or the feed URL may be invalid.
+          You can try opening the feed URL directly in your browser to verify it works.
+        </div>
+      `;
+          document.getElementById("content").innerHTML =
+            `<div class="empty-state"><p>Failed to load feed.</p></div>`;
+          return;
+        }
+
+        try {
+          const parser = new DOMParser();
+          const xml = parser.parseFromString(xmlText, "application/xml");
+          const entries = xml.querySelectorAll("entry");
+
+          videos = Array.from(entries).map((entry, i) => {
+            // Try multiple ways to extract the video ID
+            const ytVideoId = entry
+              .getElementsByTagName("yt:videoId")[0]
+              ?.textContent?.trim();
+            const mediaContent = entry
+              .getElementsByTagName("media:content")[0]
+              ?.getAttribute("url");
+            const linkTag = entry
+              .querySelector("link[href]")
+              ?.getAttribute("href");
+            const idTag = entry.querySelector("id")?.textContent?.trim();
+
+            let videoId =
+              ytVideoId ||
+              (linkTag && linkTag.includes("watch?v=")
+                ? new URL(linkTag).searchParams.get("v")
+                : null) ||
+              (mediaContent && mediaContent.includes("watch?v=")
+                ? new URL(mediaContent).searchParams.get("v")
+                : null) ||
+              (idTag && idTag.includes("yt:video:")
+                ? idTag.split("yt:video:")[1]
+                : null) ||
+              (idTag && idTag.includes(":") ? idTag.split(":").pop() : null) ||
+              idTag;
+
+            // Sanitize: only keep valid YouTube video ID characters (alphanumeric, -, _)
+            if (videoId)
+              videoId = videoId.trim().replace(/[^a-zA-Z0-9_-]/g, "");
+
+            if (i < 3)
+              console.log(
+                `Track ${i}: videoId="${videoId}", raw yt:videoId="${ytVideoId}", link="${linkTag}", id="${idTag}"`,
+              );
+
+            return {
+              id: videoId,
+              title: entry.querySelector("title")?.textContent || "Untitled",
+              author: entry.querySelector("author name")?.textContent || "",
+              thumbnail: `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`,
+              published: entry.querySelector("published")?.textContent || "",
+            };
+          });
+
+          if (videos.length === 0) {
+            document.getElementById("content").innerHTML =
+              `<div class="empty-state"><p>No videos found in this feed.</p></div>`;
+            return;
+          }
+
+          shuffleOrder = [...Array(videos.length).keys()];
+          renderPlayer();
+          playVideo(0);
+        } catch (e) {
+          document.getElementById("errorBox").innerHTML = `
+        <div class="error-msg">Error parsing feed: ${e.message}</div>
+      `;
+          document.getElementById("content").innerHTML =
+            `<div class="empty-state"><p>Could not parse feed.</p></div>`;
+        }
+      }
+
+      function renderPlayer() {
+        document.getElementById("content").innerHTML = `
+      <div class="player-layout">
+        <div class="video-section">
+          <div class="video-frame-wrap" id="videoWrap">
+            <div class="video-placeholder">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <polygon points="5 3 19 12 5 21 5 3"/>
+              </svg>
+              <span>Select a track</span>
+            </div>
+          </div>
+          <div class="now-playing" id="nowPlaying" style="display:none">
+            <div class="now-playing-label">Now Playing</div>
+            <div class="now-playing-title" id="npTitle"></div>
+            <div class="now-playing-author" id="npAuthor"></div>
+          </div>
+          <div class="controls">
+            <button class="ctrl-btn" onclick="prevTrack()" title="Previous">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+            </button>
+            <button class="ctrl-btn" onclick="nextTrack()" title="Next">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zm-10 6 8.5 6V6z" transform="scale(-1,1) translate(-24,0)"/></svg>
+            </button>
+            <button class="ctrl-btn ${shuffle ? "active" : ""}" id="shuffleBtn" onclick="toggleShuffle()" title="Shuffle">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/>
+                <polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/>
+                <line x1="4" y1="4" x2="9" y2="9"/>
+              </svg>
+            </button>
+            <span class="track-counter" id="trackCounter"></span>
+          </div>
+        </div>
+
+        <div class="playlist-section" id="playlist">
+          <div class="playlist-header">Playlist · ${videos.length} tracks</div>
+          ${videos
+            .map(
+              (v, i) => `
+            <div class="track fade-in" style="animation-delay:${i * 30}ms" data-index="${i}" onclick="playVideo(${i})">
+              <div class="track-index">
+                <span>${String(i + 1).padStart(2, "0")}</span>
+                <div class="track-playing-icon"><div class="bar"></div><div class="bar"></div><div class="bar"></div></div>
+              </div>
+              <div class="track-thumb"><img src="${v.thumbnail}" alt="" loading="lazy"/></div>
+              <div class="track-info">
+                <div class="track-title">${escHtml(v.title)}</div>
+                <div class="track-author">${escHtml(v.author)}</div>
+              </div>
+            </div>
+          `,
+            )
+            .join("")}
+        </div>
+      </div>
+    `;
+      }
+
+      function playVideo(index) {
+        if (index < 0 || index >= videos.length) return;
+        currentIndex = index;
+        const v = videos[index];
+
+        // Destroy existing player
+        if (ytPlayer && ytPlayer.destroy) {
+          try {
+            ytPlayer.destroy();
+          } catch (e) {}
+          ytPlayer = null;
+        }
+
+        // Create a fresh div for the player
+        document.getElementById("videoWrap").innerHTML =
+          `<div id="ytplayer"></div>`;
+
+        if (apiReady) {
+          ytPlayer = new YT.Player("ytplayer", {
+            width: "100%",
+            height: "100%",
+            videoId: v.id,
+            playerVars: {
+              autoplay: 1,
+              rel: 0,
+              modestbranding: 1,
+            },
+            events: {
+              onStateChange: onPlayerStateChange,
+              onError: function (e) {
+                console.error("YT Player error:", e.data, "for video", v.id);
+              },
+            },
+          });
+        } else {
+          // Fallback if API hasn't loaded yet
+          document.getElementById("videoWrap").innerHTML = `
+        <iframe
+          src="https://www.youtube.com/embed/${v.id}?autoplay=1&rel=0"
+          allow="autoplay; encrypted-media"
+          allowfullscreen
+          style="position:absolute;top:0;left:0;width:100%;height:100%;border:none;"
+        ></iframe>
+      `;
+        }
+
+        document.getElementById("nowPlaying").style.display = "block";
+        document.getElementById("npTitle").textContent = v.title;
+        document.getElementById("npAuthor").textContent = v.author;
+        document.getElementById("trackCounter").textContent =
+          `${index + 1} / ${videos.length}`;
+
+        // Update active track
+        document
+          .querySelectorAll(".track")
+          .forEach((t) => t.classList.remove("active"));
+        const activeTrack = document.querySelector(
+          `.track[data-index="${index}"]`,
+        );
+        if (activeTrack) {
+          activeTrack.classList.add("active");
+          activeTrack.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+      }
+
+      function onPlayerStateChange(event) {
+        // YT.PlayerState.ENDED === 0
+        if (event.data === 0) {
+          nextTrack();
+        }
+      }
+
+      function nextTrack() {
+        if (videos.length === 0) return;
+        if (shuffle) {
+          playVideo(shuffleOrder[Math.floor(Math.random() * videos.length)]);
+        } else {
+          playVideo((currentIndex + 1) % videos.length);
+        }
+      }
+
+      function prevTrack() {
+        if (videos.length === 0) return;
+        playVideo((currentIndex - 1 + videos.length) % videos.length);
+      }
+
+      function toggleShuffle() {
+        shuffle = !shuffle;
+        document
+          .getElementById("shuffleBtn")
+          .classList.toggle("active", shuffle);
+      }
+
+      function escHtml(str) {
+        const d = document.createElement("div");
+        d.textContent = str;
+        return d.innerHTML;
+      }
+
+      // Auto-load if URL is pre-filled
+      // Uncomment the line below to auto-load on page open:
+      // window.addEventListener('load', loadFeed);
+    </script>
+  </body>
+</html>
